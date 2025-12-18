@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -9,28 +10,86 @@ import { Separator } from "@/components/ui/separator"
 import { Label } from "@/components/ui/label"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Users, Briefcase, Gauge, Star, Check, CalendarIcon, MapPin, Shield, Zap, ChevronLeft } from "lucide-react"
-import { format } from "date-fns"
-import type { Car } from "@/lib/car-data"
+import { Star, CalendarIcon, Shield, ChevronLeft, Loader2, Check } from "lucide-react"
+import { format, differenceInCalendarDays } from "date-fns" // ✅ Use date-fns for accurate days
 import { cn } from "@/lib/utils"
 
+// 1. Define the Props Interface
 interface CarDetailsViewProps {
-  car: Car
-  similarCars: Car[]
+  car: any
+  similarCars: any[]
 }
 
+// 2. Accept props in the function
 export function CarDetailsView({ car, similarCars }: CarDetailsViewProps) {
+  const router = useRouter()
+  
+  // 3. State for Booking
   const [pickupDate, setPickupDate] = useState<Date>()
   const [returnDate, setReturnDate] = useState<Date>()
+  const [isBooking, setIsBooking] = useState(false)
 
-  const totalDays =
-    pickupDate && returnDate ? Math.ceil((returnDate.getTime() - pickupDate.getTime()) / (1000 * 60 * 60 * 24)) : 0
-  const totalPrice = totalDays * car.price
+  // 4. Calculate Total Days & Price (Dynamic)
+  // Logic: If dates are set, calculate diff. If same day, default to 1 day.
+  let totalDays = 0
+  if (pickupDate && returnDate) {
+    const diff = differenceInCalendarDays(returnDate, pickupDate)
+    totalDays = diff === 0 ? 1 : diff // Enforce minimum 1 day
+  }
+
+  const rentalPrice = totalDays * (car ? car.price : 0)
+  const serviceFee = 25
+  const finalTotal = rentalPrice + serviceFee
+
+  // 5. Handle Booking Logic
+  const handleBooking = async () => {
+    // A. Check Auth
+    const userJson = localStorage.getItem("currentUser")
+    if (!userJson) {
+      alert("Please log in to book a car!")
+      router.push("/login")
+      return
+    }
+
+    const user = JSON.parse(userJson)
+
+    setIsBooking(true)
+    try {
+      // B. Send Data to API
+      const res = await fetch('/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: user._id, 
+          carId: car._id,   
+          startDate: pickupDate,
+          endDate: returnDate,
+          totalPrice: finalTotal // ✅ Sending the calculated total
+        })
+      })
+
+      const data = await res.json()
+
+      if (!res.ok) {
+        throw new Error(data.error || "Booking failed")
+      }
+
+      alert("Booking Successful! You can view it in your Dashboard.")
+      router.push("/dashboard")
+      
+    } catch (error: any) {
+      console.error("Booking Error:", error)
+      alert(error.message || "Booking failed. Please try again.")
+    } finally {
+      setIsBooking(false)
+    }
+  }
+
+  if (!car) return <div className="text-center py-20">Car data missing</div>
 
   return (
     <div className="min-h-screen py-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Back Button */}
         <Link
           href="/cars"
           className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-6"
@@ -40,13 +99,16 @@ export function CarDetailsView({ car, similarCars }: CarDetailsViewProps) {
         </Link>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Main Content */}
           <div className="lg:col-span-2 space-y-8">
-            {/* Car Image and Basic Info */}
             <Card className="overflow-hidden">
               <div className="relative">
                 <img src={car.image || "/placeholder.svg"} alt={car.name} className="w-full h-96 object-cover" />
-                {car.badge && (
+                {car.isBooked && (
+                  <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                    <span className="bg-red-600 text-white px-6 py-2 rounded-full font-bold text-lg">BOOKED</span>
+                  </div>
+                )}
+                {car.badge && !car.isBooked && (
                   <Badge className="absolute top-4 right-4 bg-accent text-accent-foreground text-base px-4 py-2">
                     {car.badge}
                   </Badge>
@@ -61,9 +123,9 @@ export function CarDetailsView({ car, similarCars }: CarDetailsViewProps) {
                       <Badge variant="outline">{car.category}</Badge>
                     </div>
                     <div className="flex items-center gap-2 text-muted-foreground">
-                      <span>{car.year}</span>
+                      <span>{car.year || "2024"}</span>
                       <span>•</span>
-                      <span>{car.fuelType}</span>
+                      <span>{car.fuelType || "Petrol"}</span>
                     </div>
                   </div>
                   <div className="text-right">
@@ -71,133 +133,30 @@ export function CarDetailsView({ car, similarCars }: CarDetailsViewProps) {
                       <Star className="h-5 w-5 fill-yellow-400 text-yellow-400" />
                       <span className="text-xl font-bold">
                         {car.customerReviews && car.customerReviews.length > 0 ? (
-                            car.customerReviews.reduce((sum, review) => sum + review.rating, 0) /
+                            car.customerReviews.reduce((sum: number, review: any) => sum + review.rating, 0) /
                             car.customerReviews.length
                             ).toFixed(1)
-                            : "No rating"}
+                            : "New"}
                       </span>
                     </div>
-                    <span className="text-sm text-muted-foreground">
-                     ({car.customerReviews && car.customerReviews.length > 0
-                      ? `${car.customerReviews.length} reviews`
-                      : "No reviews"})
-                    </span>
-
                   </div>
                 </div>
-
                 <p className="text-muted-foreground leading-relaxed">{car.description}</p>
               </CardContent>
             </Card>
 
-            {/* Specifications */}
-            <Card>
-              <CardContent className="p-6">
-                <h2 className="text-2xl font-bold mb-6">Specifications</h2>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-                  <div className="flex flex-col items-center text-center p-4 bg-muted/50 rounded-lg">
-                    <Users className="h-8 w-8 mb-2 text-primary" />
-                    <span className="text-sm text-muted-foreground mb-1">Passengers</span>
-                    <span className="font-bold">{car.seats} Seats</span>
-                  </div>
-                  <div className="flex flex-col items-center text-center p-4 bg-muted/50 rounded-lg">
-                    <Gauge className="h-8 w-8 mb-2 text-primary" />
-                    <span className="text-sm text-muted-foreground mb-1">Transmission</span>
-                    <span className="font-bold">{car.transmission}</span>
-                  </div>
-                  <div className="flex flex-col items-center text-center p-4 bg-muted/50 rounded-lg">
-                    <Briefcase className="h-8 w-8 mb-2 text-primary" />
-                    <span className="text-sm text-muted-foreground mb-1">Luggage</span>
-                    <span className="font-bold">{car.luggage} Bags</span>
-                  </div>
-                  <div className="flex flex-col items-center text-center p-4 bg-muted/50 rounded-lg">
-                    <Zap className="h-8 w-8 mb-2 text-primary" />
-                    <span className="text-sm text-muted-foreground mb-1">Mileage</span>
-                    <span className="font-bold">{car.mileage}</span>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Features */}
-            <Card>
-              <CardContent className="p-6">
-                <h2 className="text-2xl font-bold mb-6">Features & Amenities</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {car.features.map((feature, index) => (
-                    <div key={index} className="flex items-center gap-3">
-                      <div className="shrink-0 w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center">
-                        <Check className="h-4 w-4 text-primary" />
-                      </div>
-                      <span>{feature}</span>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Reviews */}
-            <Card className="mt-8">
-  <CardContent className="p-6">
-    <div className="flex items-center justify-between mb-6">
-      <h2 className="text-2xl font-bold">Customer Reviews</h2>
-      <Button variant="outline">Write a Review</Button>
-    </div>
-
-    <div className="space-y-6">
-      {car.customerReviews?.length ? (
-        car.customerReviews.map((review, index) => (
-          <div key={review.id}>
-            <div className="flex items-start justify-between mb-2">
-              <div>
-                <h3 className="font-bold">{review.author}</h3>
-                <span className="text-sm text-muted-foreground">{review.date}</span>
-              </div>
-              <div className="flex items-center gap-1">
-                {Array.from({ length: review.rating }).map((_, i) => (
-                  <Star
-                    key={i}
-                    className="h-4 w-4 fill-yellow-400 text-yellow-400"
-                  />
-                ))}
-              </div>
-            </div>
-
-            <p className="text-muted-foreground">{review.comment}</p>
-          </div>
-        ))
-      ) : (
-        <p className="text-muted-foreground text-sm">
-          No reviews yet for this car.
-        </p>
-      )}
-    </div>
-  </CardContent>
-</Card>
-
-
-            {/* Similar Cars */}
+            {/* Render Similar Cars */}
             {similarCars.length > 0 && (
               <div>
                 <h2 className="text-2xl font-bold mb-6">Similar Vehicles</h2>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   {similarCars.map((similarCar) => (
-                    <Link key={similarCar.id} href={`/cars/${similarCar.id}`}>
+                    <Link key={similarCar._id} href={`/cars/${similarCar.id}`}>
                       <Card className="overflow-hidden hover:shadow-lg transition-shadow">
-                        <img
-                          src={similarCar.image || "/placeholder.svg"}
-                          alt={similarCar.name}
-                          className="w-full h-40 object-cover"
-                        />
+                        <img src={similarCar.image || "/placeholder.svg"} className="w-full h-40 object-cover" />
                         <CardContent className="p-4">
                           <h3 className="font-bold mb-2">{similarCar.name}</h3>
-                          <div className="flex items-center justify-between">
-                            <span className="text-xl font-bold text-primary">${similarCar.price}/day</span>
-                            <div className="flex items-center gap-1">
-                              <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                              <span className="text-sm">{similarCar.rating}</span>
-                            </div>
-                          </div>
+                          <span className="text-primary font-bold">${similarCar.price}/day</span>
                         </CardContent>
                       </Card>
                     </Link>
@@ -207,7 +166,6 @@ export function CarDetailsView({ car, similarCars }: CarDetailsViewProps) {
             )}
           </div>
 
-          {/* Booking Sidebar */}
           <div className="lg:col-span-1">
             <Card className="sticky top-24">
               <CardContent className="p-6">
@@ -215,9 +173,6 @@ export function CarDetailsView({ car, similarCars }: CarDetailsViewProps) {
                   <div className="flex items-baseline gap-2 mb-2">
                     <span className="text-4xl font-bold text-primary">${car.price}</span>
                     <span className="text-muted-foreground">/day</span>
-                     {car.isBooked === true && (
-                        <span className="ml-2 text-red-500 font-semibold">Booked</span>
-                      )}
                   </div>
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Shield className="h-4 w-4" />
@@ -232,19 +187,13 @@ export function CarDetailsView({ car, similarCars }: CarDetailsViewProps) {
                     <Label className="mb-2 block">Pickup Date</Label>
                     <Popover>
                       <PopoverTrigger asChild>
-                        <Button
-                          variant="outline"
-                          className={cn(
-                            "w-full justify-start text-left font-normal",
-                            !pickupDate && "text-muted-foreground",
-                          )}
-                        >
+                        <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !pickupDate && "text-muted-foreground")} disabled={car.isBooked}>
                           <CalendarIcon className="mr-2 h-4 w-4" />
                           {pickupDate ? format(pickupDate, "PPP") : "Select date"}
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar mode="single" selected={pickupDate} onSelect={setPickupDate} initialFocus />
+                        <Calendar mode="single" selected={pickupDate} onSelect={setPickupDate} initialFocus disabled={(date) => date < new Date()} />
                       </PopoverContent>
                     </Popover>
                   </div>
@@ -253,63 +202,46 @@ export function CarDetailsView({ car, similarCars }: CarDetailsViewProps) {
                     <Label className="mb-2 block">Return Date</Label>
                     <Popover>
                       <PopoverTrigger asChild>
-                        <Button
-                          variant="outline"
-                          className={cn(
-                            "w-full justify-start text-left font-normal",
-                            !returnDate && "text-muted-foreground",
-                          )}
-                        >
+                        <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !returnDate && "text-muted-foreground")} disabled={!pickupDate || car.isBooked}>
                           <CalendarIcon className="mr-2 h-4 w-4" />
                           {returnDate ? format(returnDate, "PPP") : "Select date"}
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar mode="single" selected={returnDate} onSelect={setReturnDate} initialFocus />
+                        <Calendar mode="single" selected={returnDate} onSelect={setReturnDate} initialFocus disabled={(date) => pickupDate ? date < pickupDate : date < new Date()} />
                       </PopoverContent>
                     </Popover>
                   </div>
-
-                  <div>
-                    <Label className="mb-2 block">Pickup Location</Label>
-                    <Button variant="outline" className="w-full justify-start bg-transparent">
-                      <MapPin className="mr-2 h-4 w-4" />
-                      Select location
-                    </Button>
-                  </div>
                 </div>
 
-                {totalDays > 0 && (
+                {/* ✅ DYNAMIC PRICE DISPLAY */}
+                {pickupDate && returnDate && (
                   <>
                     <Separator className="my-6" />
                     <div className="space-y-2 mb-6">
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">
-                          ${car.price} × {totalDays} days
+                          ${car.price} × {totalDays} day{totalDays > 1 ? 's' : ''}
                         </span>
-                        <span>${totalPrice}</span>
+                        <span>${rentalPrice}</span>
                       </div>
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">Service fee</span>
-                        <span>$25</span>
+                        <span>${serviceFee}</span>
                       </div>
                       <Separator />
                       <div className="flex justify-between font-bold text-lg">
                         <span>Total</span>
-                        <span className="text-primary">${totalPrice + 25}</span>
+                        <span className="text-primary">${finalTotal}</span>
                       </div>
                     </div>
                   </>
                 )}
 
-                <Button
-                  className="w-full bg-primary hover:bg-primary/90"
-                  size="lg"
-                  disabled={!pickupDate || !returnDate || car.isBooked === true}
-                >
-                  Book Now
+                <Button className="w-full bg-primary mt-6" size="lg" onClick={handleBooking} disabled={!pickupDate || !returnDate || car.isBooked || isBooking}>
+                  {isBooking ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Processing...</> : car.isBooked ? "Sold Out" : "Book Now"}
                 </Button>
-
+                
                 <div className="mt-4 space-y-2 text-sm text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <Check className="h-4 w-4 text-primary" />
@@ -318,10 +250,6 @@ export function CarDetailsView({ car, similarCars }: CarDetailsViewProps) {
                   <div className="flex items-center gap-2">
                     <Check className="h-4 w-4 text-primary" />
                     <span>No hidden fees</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-primary" />
-                    <span>24/7 customer support</span>
                   </div>
                 </div>
               </CardContent>
