@@ -1,17 +1,17 @@
 "use client"
 
 import { useEffect, useState } from "react"
+// Note: We don't even need useRouter anymore for the hard reload
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-// You can keep your existing sub-component imports here
+import { Button } from "@/components/ui/button"
 import { FleetManagement } from "@/components/admin/fleet-management"
 import { BookingManagement } from "@/components/admin/booking-management"
 import { Analytics } from "@/components/admin/analytics"
 import { CustomerManagement } from "@/components/admin/customer-management"
-import { Calendar, DollarSign, TrendingUp, Users, Loader2 } from "lucide-react"
+import { Calendar, DollarSign, TrendingUp, Users, Loader2, LogOut } from "lucide-react"
 
 export function AdminDashboard() {
-  // 1. State for real data
   const [stats, setStats] = useState({
     revenue: 0,
     activeBookings: 0,
@@ -20,7 +20,6 @@ export function AdminDashboard() {
   })
   const [loading, setLoading] = useState(true)
 
-  // 2. Fetch data on load
   useEffect(() => {
     async function fetchStats() {
       try {
@@ -39,6 +38,12 @@ export function AdminDashboard() {
     fetchStats()
   }, [])
 
+  // ✅ FIXED LOGOUT FUNCTION
+  const handleLogout = () => {
+    localStorage.removeItem("currentUser")
+    window.location.href = "/" // Forces a full page reload so the Header updates
+  }
+
   if (loading) {
     return (
       <div className="flex h-screen items-center justify-center gap-2">
@@ -50,9 +55,21 @@ export function AdminDashboard() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl lg:text-4xl font-bold mb-2">Admin Dashboard</h1>
-        <p className="text-muted-foreground">Real-time overview of your rental business</p>
+      {/* Header Section with Logout Button */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+        <div>
+          <h1 className="text-3xl lg:text-4xl font-bold mb-2">Admin Dashboard</h1>
+          <p className="text-muted-foreground">Real-time overview of your rental business</p>
+        </div>
+        
+        <Button 
+            variant="outline" 
+            className="text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/20 gap-2"
+            onClick={handleLogout}
+        >
+            <LogOut className="h-4 w-4" />
+            Log Out
+        </Button>
       </div>
 
       {/* Key Metrics Grid */}

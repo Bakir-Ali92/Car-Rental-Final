@@ -14,6 +14,9 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // 1. Define Admins
+  const ADMIN_EMAILS = ["bakir.ali.7967@gmail.com"];
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
@@ -37,13 +40,16 @@ export default function LoginPage() {
       }
 
       // ✅ SUCCESS!
-      // Save the user info to LocalStorage
       localStorage.setItem('currentUser', JSON.stringify(data.user));
       
       alert("Login Successful!");
       
-      // ⚠️ FORCE RELOAD to update the Header
-      window.location.href = '/';
+      // 2. CHECK ROLE & REDIRECT CORRECTLY
+      if (ADMIN_EMAILS.includes(data.user.email)) {
+        window.location.href = '/admin'; // Force hard reload to Admin Panel
+      } else {
+        window.location.href = '/';      // Force hard reload to Home
+      }
       
     } catch (err: any) {
       setError(err.message);

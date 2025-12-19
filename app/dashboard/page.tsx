@@ -1,14 +1,15 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
+// We don't need useRouter for the logout anymore
+import { useRouter } from "next/navigation" 
 import Link from "next/link"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Calendar, MapPin, CreditCard, User as UserIcon, Loader2, CalendarRange, Clock, DollarSign } from "lucide-react"
-import { format } from "date-fns" // ✅ Ensure you have: npm install date-fns
+import { Calendar, MapPin, CreditCard, User as UserIcon, Loader2, CalendarRange, Clock, DollarSign, LogOut } from "lucide-react"
+import { format } from "date-fns" 
 
 export default function DashboardPage() {
   const router = useRouter()
@@ -44,9 +45,11 @@ export default function DashboardPage() {
     loadUserData()
   }, [router])
 
+  // ✅ FIXED LOGOUT FUNCTION
   const handleLogout = () => {
     localStorage.removeItem("currentUser")
-    router.push("/login")
+    // Forces a hard refresh so the Header updates immediately
+    window.location.href = "/"
   }
 
   if (loading) return (
@@ -71,18 +74,18 @@ export default function DashboardPage() {
         {/* Stats Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardHeader className="flex flex-row items-center p-4 justify-between pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">Loyalty Status</CardTitle>
               <UserIcon className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-blue-600">{user.loyaltyTier || "Bronze Member"}</div>
+              <div className="text-2xl font-bold p-4 text-blue-600">{user.loyaltyTier || "Bronze Member"}</div>
               <p className="text-xs text-muted-foreground mt-1">Earn points to upgrade</p>
             </CardContent>
           </Card>
           
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardHeader className="flex flex-row items-center p-4 justify-between pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">Total Points</CardTitle>
               <CreditCard className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
@@ -93,7 +96,7 @@ export default function DashboardPage() {
           </Card>
 
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardHeader className="flex flex-row items-center p-4 justify-between pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">Member Since</CardTitle>
               <Calendar className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
@@ -109,7 +112,7 @@ export default function DashboardPage() {
           {/* Left Column: Personal Info */}
           <div className="lg:col-span-1">
             <Card>
-              <CardHeader>
+              <CardHeader className="p-4">
                 <CardTitle>Profile Details</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -125,6 +128,19 @@ export default function DashboardPage() {
                   <label className="text-sm font-medium text-gray-500">Driver's License</label>
                   <p className="font-medium">{user.license || "No license added"}</p>
                 </div>
+
+                {/* Logout Button */}
+                <div className="pt-4 mt-4 border-t">
+                  <Button 
+                    variant="outline" 
+                    className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/20" 
+                    onClick={handleLogout}
+                  >
+                    <LogOut className="h-4 w-4 mr-2" />
+                    Log Out
+                  </Button>
+                </div>
+
               </CardContent>
             </Card>
           </div>
@@ -142,7 +158,6 @@ export default function DashboardPage() {
                   {user.upcomingBookings && user.upcomingBookings.length > 0 ? (
                     <div className="space-y-4">
                       {user.upcomingBookings.map((booking: any) => (
-                        // Check if booking.car exists to avoid errors
                         booking.car && (
                           <Card key={booking._id} className="overflow-hidden bg-white hover:shadow-md transition-shadow">
                             <div className="flex flex-col sm:flex-row">
@@ -166,7 +181,6 @@ export default function DashboardPage() {
                                   </div>
 
                                   <div className="space-y-2 mt-4">
-                                    {/* Dates */}
                                     <div className="flex items-center text-sm text-gray-600">
                                       <CalendarRange className="h-4 w-4 mr-2 text-primary" />
                                       <span className="font-medium">
@@ -174,7 +188,6 @@ export default function DashboardPage() {
                                       </span>
                                     </div>
                                     
-                                    {/* Total Price */}
                                     <div className="flex items-center text-sm text-gray-600">
                                       <DollarSign className="h-4 w-4 mr-2 text-primary" />
                                       <span>Total Paid: </span>
