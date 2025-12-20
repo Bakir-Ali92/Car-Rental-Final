@@ -1,23 +1,32 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import User from '@/models/User';
-import Booking from '@/models/Booking'; // Import
-import Car from '@/models/Car'; // Import
+import Booking from '@/models/Booking'; // ✅ Essential Import
+import Car from '@/models/Car';         // ✅ Essential Import
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
     await connectDB();
 
-    // Deep Population: User -> Booking -> Car
+    // ⬇️ FIXED POPULATE LOGIC
+    // We explicitly pass "model: Booking" and "model: Car" to ensure they load
     const user = await User.findById(id)
       .populate({
         path: 'upcomingBookings',
-        populate: { path: 'car' } // Get the car details inside the booking
+        model: Booking, // 👈 Explicitly use Booking Model
+        populate: { 
+          path: 'car',
+          model: Car    // 👈 Explicitly use Car Model (Fixes the missing car bug)
+        } 
       })
       .populate({
         path: 'pastBookings',
-        populate: { path: 'car' }
+        model: Booking, // 👈 Explicitly use Booking Model
+        populate: { 
+          path: 'car', 
+          model: Car    // 👈 Explicitly use Car Model
+        }
       });
 
     if (!user) {
@@ -26,7 +35,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
     return NextResponse.json(user);
   } catch (error) {
-    console.error(error);
+    console.error("User Fetch Error:", error);
     return NextResponse.json({ error: "Failed to fetch user data" }, { status: 500 });
   }
 }

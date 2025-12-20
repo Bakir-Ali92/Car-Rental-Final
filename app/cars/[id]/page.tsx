@@ -1,35 +1,43 @@
-import { notFound } from "next/navigation"
-import { connectDB } from "@/lib/mongodb" // 1. Import DB connection
-import Car from "@/models/Car" // 2. Import Car Model
-import { CarDetailsView } from "@/components/car-details-view"
+import { connectDB } from "@/lib/mongodb";
+import Car from "@/models/Car";
+import Booking from "@/models/Booking"; // ✅ Must import the Booking model
+import { CarDetailsView } from "@/components/car-details-view";
+import { notFound } from "next/navigation";
 
-export default async function CarDetailsPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params // Unwrap the Promise (Next.js 15+)
-  const carId = Number(id)
+export default async function CarPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  await connectDB();
 
-  // 3. Connect to Database
-  await connectDB()
-
-  // 4. Fetch the specific car
-  // We use .lean() to convert Mongoose Object -> Plain JS Object
-  const carData = await Car.findOne({ id: carId }).lean()
-
+  // 1. Fetch the Car (Try numeric ID first, then ObjectId)
+  let carData = await Car.findOne({ id: parseInt(id) }).lean();
   if (!carData) {
-    notFound()
+    try { carData = await Car.findById(id).lean(); } catch (e) {}
   }
+  if (!carData) return notFound();
 
-  // 5. Fetch similar cars (same category, excluding current car)
+  // 2. ✅ FETCH ACTIVE BOOKINGS (This was missing!)
+  const rawBookings = await Booking.find({
+    car: carData._id, 
+    endDate: { $gte: new Date() }, // Only future bookings
+    status: { $ne: 'cancelled' }
+  }).select('startDate endDate -_id').lean();
+
+  // 3. Serialize Data (Convert IDs and Dates to plain strings)
+  const existingBookings = rawBookings.map((b: any) => ({
+    startDate: b.startDate.toISOString(),
+    endDate: b.endDate.toISOString(),
+  }));
+
   const similarCarsData = await Car.find({
     category: carData.category,
-    id: { $ne: carId }, // $ne means "Not Equal" to current ID
-  })
-    .limit(3)
-    .lean()
+    _id: { $ne: carData._id }
+  }).limit(3).lean();
 
-  // 6. Serialize Data (Fix for "Only plain objects can be passed...")
-  // We must convert the weird MongoDB '_id' and dates to simple strings
-  const car = JSON.parse(JSON.stringify(carData))
-  const similarCars = JSON.parse(JSON.stringify(similarCarsData))
-
-  return <CarDetailsView car={car} similarCars={similarCars} />
+  return (
+    <CarDetailsView
+      car={JSON.parse(JSON.stringify(carData))}
+      similarCars={JSON.parse(JSON.stringify(similarCarsData))}
+      existingBookings={existingBookings} // ✅ Now passing the actual dates
+    />
+  );
 }

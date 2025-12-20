@@ -62,12 +62,8 @@ export function CarListings() {
     fetchCars()
   }, [])
 
-  // 4. Derive lists from the fetched data
-  const availableCars = cars.filter((car) => !car.isBooked)
-  const bookedCars = cars.filter((car) => car.isBooked)
-
-  // 5. Apply filters to available cars
-  const filteredCars = availableCars.filter((car) => {
+  // 4. Apply filters to ALL cars (We no longer separate booked/available)
+  const filteredCars = cars.filter((car) => {
     const matchesPrice = car.price >= priceRange[0] && car.price <= priceRange[1]
     const matchesCategory = selectedCategories.length === 0 || selectedCategories.includes(car.category)
     const matchesSearch = car.name.toLowerCase().includes(searchTerm.toLowerCase())
@@ -75,12 +71,12 @@ export function CarListings() {
   })
 
   if (loading) {
-    return <div className="text-center py-20 text-xl">Loading available vehicles...</div>
+    return <div className="text-center py-20 text-xl">Loading vehicle fleet...</div>
   }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <h1 className="text-3xl lg:text-4xl font-bold mb-8">Available Vehicles</h1>
+      <h1 className="text-3xl lg:text-4xl font-bold mb-8">All Vehicles</h1>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
         {/* Filters Sidebar */}
@@ -162,11 +158,15 @@ export function CarListings() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-            {/* Available Cars */}
+            {/* Map through ALL filtered cars uniformly */}
             {filteredCars.map((car) => (
               <Card key={car._id} className="overflow-hidden hover:shadow-lg transition-shadow">
                 <div className="relative">
-                  <img src={car.image || "/placeholder.svg"} alt={car.name} className="w-full h-48 object-cover rounded-lg" />
+                  <img 
+                    src={car.image || "/placeholder.svg"} 
+                    alt={car.name} 
+                    className="w-full h-48 object-cover rounded-lg" 
+                  />
                   <Badge className="absolute top-3 right-3 bg-background/90 text-foreground">{car.category}</Badge>
                 </div>
 
@@ -214,68 +214,8 @@ export function CarListings() {
                     <Link href={`/cars/${car.id}`}>View Details</Link>
                   </Button>
                   <Button className="flex-1 bg-primary hover:bg-primary/90" asChild>
-                    <Link href={`/cars/${car.id}`}>Book</Link>
+                    <Link href={`/cars/${car.id}`}>Book Now</Link>
                   </Button>
-                </CardFooter>
-              </Card>
-            ))}
-
-            {/* Booked Cars */}
-            {bookedCars.map((car) => (
-              <Card key={car._id}>
-                <div className="relative">
-                  <img
-                    src={car.image || "/placeholder.svg"}
-                    alt={car.name}
-                    className="w-full h-48 object-cover rounded-lg blur-sm"
-                  />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <span className="bg-red-600 text-white text-sm font-semibold px-3 py-1 rounded-full shadow">
-                      Booked
-                    </span>
-                  </div>
-                  <Badge className="absolute top-3 right-3 bg-background/90 text-foreground">
-                    {car.category}
-                  </Badge>
-                </div>
-
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <h3 className="text-lg font-bold truncate">{car.name}</h3>
-                    <div className="flex items-center gap-1">
-                      <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                      <span className="text-sm font-medium">{car.rating}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between text-sm text-muted-foreground mb-6">
-                    <div className="flex items-center gap-1">
-                      <Users className="h-4 w-4" />
-                      <span>{car.seats}</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Gauge className="h-4 w-4" />
-                      <span>{car.transmission}</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Briefcase className="h-4 w-4" />
-                      <span>{car.luggage}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="text-2xl font-bold text-primary">${car.price}</span>
-                      <span className="text-sm text-muted-foreground">/day</span>
-                    </div>
-                  </div>
-                </CardContent>
-
-                <CardFooter className="p-4 pt-0 gap-2 flex items-center justify-center">
-                  <Button className="flex-1 bg-secondary hover:bg-secondary/80 text-foreground" variant="outline" asChild>
-                    <Link href={`/cars/${car.id}`}>View Details</Link>
-                  </Button>
-                  <span className="text-sm font-semibold text-red-600">Already Booked</span>
                 </CardFooter>
               </Card>
             ))}

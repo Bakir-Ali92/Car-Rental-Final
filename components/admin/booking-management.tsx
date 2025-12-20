@@ -4,7 +4,8 @@ import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Calendar, User, Car, MapPin, RefreshCw, Loader2 } from "lucide-react"
+import { Calendar, User, Car, MapPin, RefreshCw, Loader2, DollarSign } from "lucide-react"
+import { format } from "date-fns" // ✅ Make sure to import this
 
 export function BookingManagement() {
   const [bookings, setBookings] = useState<any[]>([])
@@ -57,11 +58,11 @@ export function BookingManagement() {
   }
 
   const getStatusColor = (status: string) => {
-    switch (status) {
-      case "Confirmed": return "bg-green-100 text-green-700 hover:bg-green-100"
-      case "Active": return "bg-blue-100 text-blue-700 hover:bg-blue-100"
-      case "Pending": return "bg-yellow-100 text-yellow-700 hover:bg-yellow-100"
-      case "Cancelled": return "bg-red-100 text-red-700 hover:bg-red-100"
+    switch (status?.toLowerCase()) {
+      case "confirmed": return "bg-green-100 text-green-700 hover:bg-green-100"
+      case "active": return "bg-blue-100 text-blue-700 hover:bg-blue-100"
+      case "completed": return "bg-gray-100 text-gray-700 hover:bg-gray-100"
+      case "cancelled": return "bg-red-100 text-red-700 hover:bg-red-100"
       default: return "bg-gray-100 text-gray-700"
     }
   }
@@ -85,75 +86,77 @@ export function BookingManagement() {
         ) : (
           <div className="space-y-4">
             {bookings.map((booking) => (
-              <Card key={booking.id}>
+              <Card key={booking._id}>
                 <CardContent className="p-6">
-                  <div className="flex items-start justify-between mb-4">
+                  <div className="flex flex-col md:flex-row justify-between items-start mb-4 gap-4">
                     <div>
-                      <h3 className="text-lg font-bold mb-1">Order #{booking.id.slice(-6).toUpperCase()}</h3>
+                      <h3 className="text-lg font-bold mb-1">
+                        Order #{booking._id.slice(-6).toUpperCase()}
+                      </h3>
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <User className="h-4 w-4" />
-                        <span>{booking.customer}</span>
+                        <span>{booking.user?.name || "Unknown User"}</span>
+                        <span className="text-xs">({booking.user?.email})</span>
                       </div>
                     </div>
-                    <Badge className={getStatusColor(booking.status)}>{booking.status}</Badge>
+                    <Badge className={getStatusColor(booking.status)}>{booking.status || 'Confirmed'}</Badge>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    {/* Car Details */}
                     <div className="flex items-center gap-2">
                       <Car className="h-4 w-4 text-muted-foreground" />
                       <div>
-                        <p className="text-sm font-medium">{booking.car}</p>
+                        <p className="text-sm font-medium">{booking.car?.name || "Deleted Car"}</p>
+                        <p className="text-xs text-muted-foreground">{booking.car?.category}</p>
                       </div>
                     </div>
 
+                    {/* Price */}
                     <div className="flex items-center gap-2">
-                      <MapPin className="h-4 w-4 text-muted-foreground" />
+                      <DollarSign className="h-4 w-4 text-muted-foreground" />
                       <div>
-                        <p className="text-sm font-medium">{booking.location}</p>
+                        <p className="text-sm font-medium">${booking.totalPrice}</p>
+                      </div>
+                    </div>
+
+                    {/* Dates */}
+                    <div className="flex items-center gap-2">
+                      <Calendar className="h-4 w-4 text-muted-foreground" />
+                      <div>
+                        <p className="text-sm font-medium">
+                          From: {booking.startDate ? format(new Date(booking.startDate), 'MMM dd, yyyy') : 'N/A'}
+                        </p>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2">
                       <Calendar className="h-4 w-4 text-muted-foreground" />
                       <div>
-                        <p className="text-sm font-medium">Pickup: {booking.pickup}</p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <Calendar className="h-4 w-4 text-muted-foreground" />
-                      <div>
-                        <p className="text-sm font-medium">Dropoff: {booking.dropoff}</p>
+                        <p className="text-sm font-medium">
+                          To: {booking.endDate ? format(new Date(booking.endDate), 'MMM dd, yyyy') : 'N/A'}
+                        </p>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="text-2xl font-bold text-primary">${booking.total}</span>
-                      <span className="text-sm text-muted-foreground ml-1">total</span>
-                    </div>
-
-                    <div className="flex gap-2">
-                      <Button variant="outline" size="sm">View Details</Button>
-                      
-                      {booking.status !== "Cancelled" && (
+                  {/* Actions */}
+                  <div className="flex justify-end gap-2 pt-2 border-t">
+                     {booking.status !== "cancelled" && (
                         <Button 
                           variant="outline" 
                           size="sm" 
-                          // ✅ FIXED HOVER STYLES HERE
                           className="text-destructive border-red-200 hover:bg-red-600 hover:text-white hover:border-red-600 transition-colors"
-                          onClick={() => handleCancel(booking.id)}
-                          disabled={processingId === booking.id}
+                          onClick={() => handleCancel(booking._id)}
+                          disabled={processingId === booking._id}
                         >
-                          {processingId === booking.id ? (
+                          {processingId === booking._id ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
                           ) : (
-                            "Cancel"
+                            "Cancel Booking"
                           )}
                         </Button>
                       )}
-                    </div>
                   </div>
                 </CardContent>
               </Card>
